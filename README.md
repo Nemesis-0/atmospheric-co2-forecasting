@@ -27,7 +27,7 @@ The workflow proceeds through three stages:
 The final selected model is
 
 $$
-\operatorname{SARIMA}(0,1,1)(0,1,1)_{12}.
+\mathrm{SARIMA}(0,1,1)(0,1,1)_{12}.
 $$
 
 ## Data
@@ -88,7 +88,7 @@ $$
 The combined first and seasonal difference removes the major low-frequency and repeated annual dependence. ACF and PACF diagnostics motivate the parsimonious
 
 $$
-\operatorname{SARIMA}(0,1,1)(0,1,1)_{12}
+\mathrm{SARIMA}(0,1,1)(0,1,1)_{12}
 $$
 
 as the primary candidate before rolling-validation results are examined.
@@ -148,19 +148,19 @@ The second specification uses a damped additive trend.
 Primary candidate:
 
 $$
-\operatorname{SARIMA}(0,1,1)(0,1,1)_{12}.
+\mathrm{SARIMA}(0,1,1)(0,1,1)_{12}.
 $$
 
 Two limited autoregressive sensitivity candidates are also evaluated:
 
 $$
-\operatorname{SARIMA}(1,1,1)(0,1,1)_{12}
+\mathrm{SARIMA}(1,1,1)(0,1,1)_{12}
 $$
 
 and
 
 $$
-\operatorname{SARIMA}(0,1,1)(1,1,1)_{12}.
+\mathrm{SARIMA}(0,1,1)(1,1,1)_{12}.
 $$
 
 No unrestricted SARIMA order grid search or automatic model-selection procedure is used.
@@ -250,7 +250,7 @@ For the selected SARIMA, 80% empirical coverage ranges from approximately **79.0
 The final procedure is locked as
 
 $$
-\boxed{\operatorname{SARIMA}(0,1,1)(0,1,1)_{12}}
+\mathrm{SARIMA}(0,1,1)(0,1,1)_{12}
 $$
 
 before the January 2024–December 2025 holdout is examined.
@@ -500,7 +500,7 @@ SciPy        1.15.2
 statsmodels  0.14.4
 ```
 
-Exact package requirements are listed in `requirements.txt`.
+Required packages are listed in `requirements.txt`.
 
 ## Methodological Boundary
 
