@@ -1,0 +1,525 @@
+# Atmospheric CO₂ Forecasting: Rolling-Origin Validation and Predictive Uncertainty
+
+An independent statistical forecasting project using the NOAA Global Monitoring Laboratory monthly Mauna Loa atmospheric CO₂ record.
+
+The project emphasizes **chronological validation, temporal dependence, forecast uncertainty, residual diagnostics, and an untouched final holdout** rather than unrestricted model search.
+
+The forecasting procedure is developed entirely on data through December 2023 and evaluated once on a previously untouched January 2024–December 2025 holdout.
+
+## Project Overview
+
+Atmospheric CO₂ at Mauna Loa exhibits a strong long-run upward trend together with a highly regular annual seasonal cycle.
+
+The objective of this project is to construct and evaluate a statistically disciplined 24-month forecasting procedure while avoiding common time-series evaluation problems such as:
+
+- random train-test splitting;
+- preprocessing using future observations;
+- unrestricted model searching;
+- tuning against the final test period;
+- reporting point accuracy without evaluating predictive uncertainty.
+
+The workflow proceeds through three stages:
+
+1. audit the NOAA monthly record and characterize its temporal structure;
+2. compare simple baselines, ETS models, and a small set of structurally motivated SARIMA candidates using expanding-window rolling-origin validation;
+3. lock the forecasting procedure before evaluating the untouched 2024–2025 final holdout.
+
+The final selected model is
+
+$$
+\operatorname{SARIMA}(0,1,1)(0,1,1)_{12}.
+$$
+
+## Data
+
+**Source:** [NOAA Global Monitoring Laboratory — Trends in Atmospheric Carbon Dioxide](https://gml.noaa.gov/ccgg/trends/)  
+**Series:** Mauna Loa monthly mean atmospheric CO₂  
+**Local source file:** `data/raw/co2_mm_mlo.csv`  
+**Forecasting target:** published monthly mean CO₂ concentration (`average`), measured in ppm
+
+The downloaded NOAA record spans March 1958 through June 2026.
+
+The forecasting analysis uses the fixed window:
+
+- **Analysis period:** January 1976 – December 2025
+- **Development period:** January 1976 – December 2023
+- **Final holdout:** January 2024 – December 2025
+- **Development observations:** 576 months
+- **Final holdout observations:** 24 months
+
+The published `deseasonalized` series is not used as either the forecasting target or a predictor. Seasonal structure is instead modeled directly.
+
+No backward filling, forward filling, or project-generated interpolation is applied to the forecasting target. Any interpolation already incorporated into the published NOAA Trends record is treated as part of the source data rather than reconstructed within this project.
+
+![Monthly atmospheric CO2 development series](figures/co2_series_overview.png)
+
+## Data and Structural Audit
+
+The raw record is audited before any forecasting model is fit.
+
+The audit examines:
+
+- temporal coverage and monthly calendar continuity;
+- missing and nonstandard measurement metadata;
+- historical Scripps and NOAA measurement provenance;
+- the temporary measurement-site transition following the 2022 Mauna Loa eruption;
+- selection of the forecasting target and analysis window;
+- trend and seasonal structure;
+- candidate differencing specifications;
+- ACF, PACF, and ADF diagnostics.
+
+The development series shows a pronounced nonlinear upward trend and a stable annual seasonal pattern.
+
+Mean annual peak-to-trough seasonal amplitude is approximately:
+
+- **5.82 ppm** during 1976–1985;
+- **6.00 ppm** during 2014–2023.
+
+The correlation between annual CO₂ level and annual seasonal amplitude is only approximately **0.047**.
+
+Because the absolute seasonal amplitude remains relatively stable while the overall series level rises substantially, additive seasonality is treated as the primary ETS seasonal representation.
+
+For SARIMA modeling, structural diagnostics support
+
+$$
+d=1,\qquad D=1,\qquad s=12.
+$$
+
+The combined first and seasonal difference removes the major low-frequency and repeated annual dependence. ACF and PACF diagnostics motivate the parsimonious
+
+$$
+\operatorname{SARIMA}(0,1,1)(0,1,1)_{12}
+$$
+
+as the primary candidate before rolling-validation results are examined.
+
+## Forecasting Design
+
+### Final Holdout
+
+The final evaluation period is fixed in advance as:
+
+```text
+2024-01 through 2025-12
+```
+
+These 24 observations are excluded from all preprocessing decisions, structural decisions, candidate selection, and model comparison.
+
+### Rolling-Origin Validation
+
+Model selection uses **expanding-window rolling-origin validation** on the development period.
+
+The design uses:
+
+- **forecast horizon:** 24 months;
+- **origin spacing:** 12 months;
+- **first origin:** December 1999;
+- **last origin:** December 2021;
+- **number of folds:** 23;
+- **forecast-origin–horizon pairs per model:** 552.
+
+The first fold trains on January 1976 through December 1999 and forecasts January 2000 through December 2001.
+
+The final fold trains on January 1976 through December 2021 and forecasts January 2022 through December 2023.
+
+Adjacent folds contain overlapping target months because the forecast horizon is 24 months while origins advance by 12 months. These observations represent different forecasting tasks at different lead times, so evaluation is defined over **forecast-origin–horizon pairs** rather than unique target months.
+
+All candidate models use exactly the same folds.
+
+## Candidate Models
+
+Three simple baselines are evaluated first:
+
+- **Naïve:** repeats the latest observed level;
+- **Seasonal Naïve:** repeats the most recent 12-month seasonal cycle;
+- **Drift:** extrapolates the average historical monthly change.
+
+The statistical forecasting candidates are deliberately limited to a small set motivated by the structural audit.
+
+### ETS
+
+- `ETS(A,A,A)`
+- `ETS(A,Ad,A)`
+
+The second specification uses a damped additive trend.
+
+### SARIMA
+
+Primary candidate:
+
+$$
+\operatorname{SARIMA}(0,1,1)(0,1,1)_{12}.
+$$
+
+Two limited autoregressive sensitivity candidates are also evaluated:
+
+$$
+\operatorname{SARIMA}(1,1,1)(0,1,1)_{12}
+$$
+
+and
+
+$$
+\operatorname{SARIMA}(0,1,1)(1,1,1)_{12}.
+$$
+
+No unrestricted SARIMA order grid search or automatic model-selection procedure is used.
+
+## Rolling-Validation Results
+
+Point forecasts are evaluated using:
+
+- **MAE**
+- **RMSE**
+- **seasonal MASE**
+
+The MASE denominator is computed separately within each rolling-origin training fold using one-step seasonal-naïve errors, preventing future observations from entering the scaling calculation.
+
+| Model | MAE | RMSE | MASE |
+|---|---:|---:|---:|
+| **SARIMA(0,1,1)(0,1,1)[12]** | **0.465** | **0.603** | **0.273** |
+| SARIMA(1,1,1)(0,1,1)[12] | 0.469 | 0.609 | 0.275 |
+| SARIMA(0,1,1)(1,1,1)[12] | 0.471 | 0.613 | 0.276 |
+| ETS(A,A,A) | 0.503 | 0.650 | 0.295 |
+| ETS(A,Ad,A) | 0.751 | 0.975 | 0.438 |
+| Drift | 2.135 | 2.522 | 1.248 |
+| Seasonal Naïve | 3.290 | 3.544 | 1.916 |
+| Naïve | 3.221 | 3.781 | 1.879 |
+
+The primary SARIMA candidate achieves the lowest overall MAE, RMSE, and MASE.
+
+Importantly, adding either the nonseasonal or seasonal AR extension does not improve validation performance. The most parsimonious SARIMA candidate therefore remains preferred.
+
+Relative to the strongest simple baseline, Drift, rolling-validation RMSE decreases from approximately **2.52 ppm to 0.60 ppm**.
+
+### Performance Across Forecast Origins
+
+Overall metrics are supplemented with fold-level evaluation because pooled performance could otherwise be driven by a small number of forecast origins.
+
+For the two strongest models:
+
+| Model | Mean Fold RMSE | Median Fold RMSE | RMSE Fold Wins |
+|---|---:|---:|---:|
+| **SARIMA(0,1,1)(0,1,1)[12]** | **0.553** | 0.487 | 7 |
+| ETS(A,A,A) | 0.603 | 0.518 | **8** |
+
+ETS(A,A,A) wins slightly more individual folds, while the selected SARIMA has the lower average fold RMSE.
+
+The result therefore does not indicate that SARIMA dominates at every forecast origin. Instead, the two models are close competitors across origins, with the selected SARIMA providing the stronger overall validation performance.
+
+### Performance Across Forecast Horizons
+
+The 24-month horizon is divided into four six-month bands.
+
+| Model | 1–6 RMSE | 7–12 RMSE | 13–18 RMSE | 19–24 RMSE |
+|---|---:|---:|---:|---:|
+| Drift | 2.974 | 1.521 | 3.501 | 1.426 |
+| ETS(A,A,A) | **0.448** | 0.451 | 0.798 | 0.804 |
+| **SARIMA(0,1,1)(0,1,1)[12]** | 0.453 | **0.433** | **0.740** | **0.716** |
+
+ETS and SARIMA perform almost identically during the shortest forecast horizons.
+
+The selected SARIMA becomes more favorable at medium and longer horizons, particularly during months 13–24.
+
+![Rolling-origin RMSE comparison](figures/rolling_validation_comparison.png)
+
+## Forecast Uncertainty
+
+ETS and SARIMA forecasts include model-based **80% and 95% prediction intervals**.
+
+Uncertainty is evaluated using both:
+
+- empirical interval coverage;
+- interval width.
+
+This distinction is important because high coverage alone can be achieved with excessively wide intervals.
+
+For the selected SARIMA across all rolling-validation forecasts:
+
+- **80% nominal interval coverage:** approximately **86.4%**
+- **95% nominal interval coverage:** approximately **97.3%**
+
+The historical rolling-validation intervals are therefore somewhat conservative overall.
+
+Coverage is also evaluated separately across forecast-horizon bands rather than only in aggregate.
+
+For the selected SARIMA, 80% empirical coverage ranges from approximately **79.0% to 91.3%** across the four horizon bands, while 95% coverage ranges from approximately **92.0% to 100%**.
+
+## Final Model Selection
+
+The final procedure is locked as
+
+$$
+\boxed{\operatorname{SARIMA}(0,1,1)(0,1,1)_{12}}
+$$
+
+before the January 2024–December 2025 holdout is examined.
+
+The selection is based jointly on:
+
+- overall rolling-validation point accuracy;
+- robustness across forecast origins;
+- horizon-specific forecasting performance;
+- interval calibration and sharpness;
+- model parsimony.
+
+The final model is not selected using AIC or BIC alone.
+
+## Residual Diagnostics
+
+The selected SARIMA is fit to the complete January 1976–December 2023 development sample before final holdout evaluation.
+
+State-space initialization observations are excluded from residual diagnostics using the fitted model's initialization burn-in.
+
+The diagnostic burn-in is **13 months**, leaving **563 residual observations**.
+
+After burn-in:
+
+- residual mean: approximately **0.023 ppm**;
+- residual standard deviation: approximately **0.320 ppm**;
+- minimum residual: approximately **-1.118 ppm**;
+- maximum residual: approximately **1.273 ppm**.
+
+Calendar-month residual means remain close to zero, providing no evidence of substantial remaining systematic annual structure.
+
+Ljung–Box diagnostics are:
+
+| Lag | p-value |
+|---:|---:|
+| 12 | 0.810 |
+| 24 | 0.801 |
+| 36 | 0.850 |
+| 48 | 0.727 |
+
+These diagnostics provide no evidence of substantial remaining residual autocorrelation at the tested seasonal and multi-seasonal lags.
+
+## Final Holdout Evaluation
+
+After all model decisions are fixed, the selected SARIMA is fit through December 2023 and used once to forecast the untouched January 2024–December 2025 period.
+
+Final holdout performance is:
+
+| Metric | Final Holdout |
+|---|---:|
+| MAE | **0.920 ppm** |
+| RMSE | **0.975 ppm** |
+| Seasonal MASE | **0.485** |
+| 80% interval coverage | **45.8%** |
+| 95% interval coverage | **91.7%** |
+| Mean 80% interval width | 1.796 ppm |
+| Mean 95% interval width | 2.747 ppm |
+
+The final-holdout point error is larger than the historical rolling-validation error, although the seasonal MASE remains below 1.
+
+The uncertainty results are more revealing.
+
+The nominal 80% interval covers only **11 of the 24 holdout months**, while the nominal 95% interval covers **22 of 24 months**. The narrower interval therefore exhibits substantial undercoverage during the final period.
+
+Because the holdout contains only 24 observations, these empirical coverage rates are interpreted cautiously.
+
+Forecast errors are also strongly directional:
+
+- **23 of 24 months** are underforecast;
+- **1 of 24 months** is overforecast;
+- mean signed error (`actual - forecast`) is approximately **+0.90 ppm**.
+
+The 2024–2025 observations therefore remain persistently above the forecast path implied by the historical dynamics estimated through December 2023.
+
+![Final 24-month holdout forecast](figures/final_holdout_forecast.png)
+
+No model specification or parameter choice is changed after observing these results.
+
+The difference between historical rolling-validation calibration and final-holdout behavior is retained as a substantive limitation rather than removed through test-driven retuning.
+
+## Interpretation
+
+The project produces three main statistical findings.
+
+First, modeling both trend and annual dependence is essential for this series. ETS and SARIMA substantially outperform simple level, seasonal, and drift benchmarks.
+
+Second, the parsimonious SARIMA specification identified from the structural audit performs at least as well as more complex neighboring SARIMA specifications and provides the strongest overall rolling-validation accuracy.
+
+Third, strong historical forecast performance does not guarantee equally strong future uncertainty calibration. The final holdout retains useful point-forecast accuracy but exhibits persistent underforecasting and substantial undercoverage of the nominal 80% interval.
+
+This contrast between historical validation and final evaluation is treated as part of the forecasting result rather than as a reason to retune the model.
+
+## Limitations
+
+### Univariate Forecasting
+
+The final model uses only the historical monthly CO₂ series.
+
+It does not include external predictors or mechanistic drivers of atmospheric CO₂. The project therefore evaluates statistical time-series forecasting rather than causal or physical climate modeling.
+
+### Final-Holdout Size
+
+The final holdout contains only 24 monthly observations.
+
+Coverage estimates are therefore subject to substantial sampling variability.
+
+### Recent Forecast Bias
+
+The final holdout shows persistent positive forecast errors, with observed CO₂ exceeding the forecast in 23 of 24 months.
+
+This indicates that the recent trajectory is not fully represented by the historical dynamics estimated through December 2023.
+
+The model is intentionally not revised after observing this result.
+
+### Measurement History
+
+The NOAA Trends record incorporates historical measurement and processing changes.
+
+Following the November 2022 Mauna Loa eruption, observations were temporarily obtained from the Maunakea Observatories before Mauna Loa observations resumed in July 2023.
+
+The published record is retained as provided and this measurement transition is documented rather than adjusted away.
+
+### Source-Data Revision
+
+NOAA Trends values may receive small revisions following additional quality-control processing.
+
+The analysis is therefore tied to the local `co2_mm_mlo.csv` snapshot used in this repository.
+
+### Scope
+
+The project does not attempt to estimate causal climate effects, attribute changes to specific emissions sources, or make climate-policy claims.
+
+Its scope is statistical forecasting methodology, temporal dependence, validation design, and predictive uncertainty.
+
+## Repository Structure
+
+```text
+.
+├── data/
+│   └── raw/
+│       └── co2_mm_mlo.csv
+├── figures/
+│   ├── co2_series_overview.png
+│   ├── final_holdout_forecast.png
+│   └── rolling_validation_comparison.png
+├── notebooks/
+│   ├── 01_data_audit.ipynb
+│   ├── 02_model_validation.ipynb
+│   └── 03_final_forecast.ipynb
+├── .gitignore
+├── README.md
+└── requirements.txt
+```
+
+### `01_data_audit.ipynb`
+
+Audits the NOAA source record and fixes the forecasting setup before model fitting.
+
+The notebook covers:
+
+- source metadata and measurement provenance;
+- calendar continuity and measurement flags;
+- target and analysis-window selection;
+- development/final-holdout split;
+- trend and seasonal structure;
+- seasonal-amplitude analysis;
+- robust STL decomposition;
+- differencing assessment;
+- ACF, PACF, and ADF diagnostics;
+- justification of the initial SARIMA candidate structure.
+
+No forecasting model is fit in this notebook.
+
+### `02_model_validation.ipynb`
+
+Implements the complete model-development and validation procedure.
+
+The notebook includes:
+
+- 23-fold expanding-window rolling-origin validation;
+- Naïve, Seasonal Naïve, and Drift baselines;
+- ETS candidates;
+- structurally motivated SARIMA candidates;
+- MAE, RMSE, and seasonal MASE;
+- 80% and 95% prediction intervals;
+- fold-level robustness analysis;
+- horizon-specific point accuracy;
+- horizon-specific interval calibration;
+- final model selection;
+- state-space residual diagnostics;
+- Ljung–Box serial-correlation tests.
+
+The 2024–2025 holdout is not used for model selection.
+
+### `03_final_forecast.ipynb`
+
+Fits the locked SARIMA procedure through December 2023 and evaluates it once against the untouched January 2024–December 2025 final holdout.
+
+The notebook reports:
+
+- final point-forecast metrics;
+- empirical interval coverage;
+- interval width;
+- year-level performance;
+- signed forecast bias;
+- the final forecast visualization.
+
+No post-holdout model retuning is performed.
+
+## Reproducibility
+
+The project is designed to run from the raw NOAA monthly CSV.
+
+Place the source file at:
+
+```text
+data/raw/co2_mm_mlo.csv
+```
+
+Install the required Python packages:
+
+```bash
+pip install -r requirements.txt
+```
+
+For the complete analysis narrative, run the notebooks in order:
+
+```text
+01_data_audit.ipynb
+        ↓
+02_model_validation.ipynb
+        ↓
+03_final_forecast.ipynb
+```
+
+Each notebook reconstructs the required analysis data directly from the raw source file rather than relying on hidden notebook state or pre-generated processed datasets.
+
+The notebooks also generate and overwrite the corresponding public-facing figures in `figures/`, ensuring that the saved images remain synchronized with the executed analysis.
+
+The reported results were produced using:
+
+```text
+Python       3.13.1
+NumPy        2.2.2
+pandas       2.2.3
+SciPy        1.15.2
+statsmodels  0.14.4
+```
+
+Exact package requirements are listed in `requirements.txt`.
+
+## Methodological Boundary
+
+This repository demonstrates an end-to-end statistical forecasting workflow using a public atmospheric CO₂ time series.
+
+The central contribution is not a novel forecasting algorithm. It is the construction of a transparent evaluation procedure that separates:
+
+```text
+structural analysis
+        ↓
+model development
+        ↓
+rolling-origin validation
+        ↓
+model locking
+        ↓
+residual diagnostics
+        ↓
+untouched final evaluation
+```
+
+The final-holdout results are reported as observed, including weaker recent calibration, rather than optimized retrospectively.
