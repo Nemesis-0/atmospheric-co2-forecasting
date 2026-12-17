@@ -2,9 +2,9 @@
 
 An independent statistical forecasting project using the NOAA Global Monitoring Laboratory monthly Mauna Loa atmospheric CO₂ record.
 
-The project emphasizes **chronological validation, temporal dependence, forecast uncertainty, residual diagnostics, and an untouched final holdout** rather than unrestricted model search.
+How well do historical forecasts of atmospheric CO₂ capture uncertainty during periods of persistent underprediction?
 
-The forecasting procedure is developed entirely on data through December 2023 and evaluated once on a previously untouched January 2024–December 2025 holdout.
+Across 23 rolling forecast origins, a seasonal ARIMA model achieved an RMSE of 0.603 ppm. On the 2024–2025 holdout, RMSE increased to 0.975 ppm, and empirical coverage of nominal 80% prediction intervals fell from 86.4% to 45.8%. The model underpredicted CO₂ concentrations in 23 of 24 months.
 
 ## Project Overview
 
@@ -37,7 +37,7 @@ $$
 **Local source file:** `data/raw/co2_mm_mlo.csv`  
 **Forecasting target:** published monthly mean CO₂ concentration (`average`), measured in ppm
 
-The downloaded NOAA record spans March 1958 through June 2026.
+The repository uses a July 2026 snapshot of the NOAA monthly record, spanning March 1958 through June 2026. The forecasting analysis is restricted to observations through December 2025.
 
 The forecasting analysis uses the fixed window:
 
@@ -295,7 +295,7 @@ These diagnostics provide no evidence of substantial remaining residual autocorr
 
 ## Final Holdout Evaluation
 
-After all model decisions are fixed, the selected SARIMA is fit through December 2023 and used once to forecast the untouched January 2024–December 2025 period.
+The selected SARIMA model was fitted to observations through December 2023 to generate a 24-month forecast for January 2024–December 2025.
 
 Final holdout performance is:
 
