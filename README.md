@@ -1,4 +1,4 @@
-# Atmospheric CO₂ Forecasting: Rolling-Origin Validation and Predictive Uncertainty
+# Atmospheric CO₂ Forecasting and Uncertainty
 
 An independent statistical forecasting project using the NOAA Global Monitoring Laboratory monthly Mauna Loa atmospheric CO₂ record.
 
