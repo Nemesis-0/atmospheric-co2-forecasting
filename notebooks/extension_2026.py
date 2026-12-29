@@ -1,4 +1,4 @@
-"""Historical forecasts with two December origins and a later NOAA outcome vintage."""
+"""Historical forecasts with three December origins and a later NOAA outcome vintage."""
 import hashlib
 from pathlib import Path
 
@@ -33,6 +33,28 @@ def score(label, actual, pred, se):
           "inside 80/95", *(int((np.abs(err) <= norm.ppf(q)*se).sum()) for q in (.9, .975)))
 
 
+def matched_origins(history, actual):
+    """Forecast January through November from each preceding December."""
+    rows = []
+    for year, end in ((2023, 576), (2024, 588), (2025, 600)):
+        train = history[:end]
+        observed = history[end:end+11] if year < 2025 else actual
+        if len(train) != end or len(observed) != 11:
+            raise ValueError("Incomplete origin or target")
+        pred, se = airline(train)
+        err = observed - pred[:11]
+        radius = norm.ppf(.90) * se[:11]
+        if (not np.isfinite(err).all() or not np.isfinite(radius).all() or
+                (radius <= 0).any()):
+            raise ValueError("Check matched forecast or interval")
+        rows.append((year, err.mean(), np.sqrt(np.mean(err**2)),
+                     int((err < 0).sum()), int((np.abs(err) <= radius).sum())))
+    print("December origin | mean error | RMSE | overpredicted | inside 80%")
+    for year, bias, rmse, over, covered in rows:
+        print(f"{year} {bias:+.6f} {rmse:.6f} {over}/11 {covered}/11")
+    return rows
+
+
 def run(data=DATA):
     history, actual = load(data/"raw/co2_mm_mlo.csv", data/"mlo_2026_12_16.csv")
     first, se1 = airline(history[:576])
@@ -45,6 +67,7 @@ def run(data=DATA):
     print("Months with revisions:", 1+np.flatnonzero(history[600:] != actual[:6]))
     for i, y in enumerate(actual):
         print(f"2026-{i+1:02} observed {y:.2f} predicted {forecast[i]:.4f} error {y-forecast[i]:+.4f}")
+    matched_origins(history, actual)
     return history[576:600]-first, actual-forecast[:11]
 
 

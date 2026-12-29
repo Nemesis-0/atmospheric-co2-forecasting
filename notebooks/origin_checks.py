@@ -15,6 +15,8 @@ from scipy.stats import norm
 
 def airline(y, h=24):
     """Independent Gaussian likelihood on (1-B)(1-B^12)y, without drift."""
+    if not isinstance(h, (int, np.integer)) or h <= 0:
+        raise ValueError("Expected a positive integer horizon")
     z = np.diff(y[12:]-y[:-12])
     n = len(z)
     def likelihood(params, components=False):
@@ -40,7 +42,8 @@ def airline(y, h=24):
     future = cov @ weights
     errors = variance*(toeplitz(g[:h])-cov @ cho_solve_banded((factor,True),cov.T))
     undo = np.tril(np.ones((h,h)))
-    undo[12:] += undo[:-12].copy()
+    for j in range(12, h):
+        undo[j] += undo[j - 12]
     level = list(y[-13:])
     for v in future:
         level.append(v+level[-1]+level[-12]-level[-13])
@@ -199,6 +202,6 @@ def run(path, ets=False):
 if __name__=="__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ets",action="store_true",help="also run 4 ETS starts per validation origin")
-    parser.add_argument("--series",type=Path,default=Path("data/raw/co2_mm_mlo.csv"))
+    parser.add_argument("--series",type=Path,default=Path(__file__).resolve().parents[1] / "data/raw/co2_mm_mlo.csv")
     params = parser.parse_args()
     run(params.series,params.ets)
