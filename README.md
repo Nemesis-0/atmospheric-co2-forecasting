@@ -1,16 +1,16 @@
 # Atmospheric CO₂ Forecasting and Uncertainty
 
-An independent statistical forecasting project using the NOAA Global Monitoring Laboratory monthly Mauna Loa atmospheric CO₂ record.
+**How accurately can seasonal models forecast monthly CO₂ two years ahead, and how often do their prediction intervals cover the observations?**
 
-How well do historical forecasts of atmospheric CO₂ capture uncertainty during periods of persistent underprediction?
-
-Across 23 rolling forecast origins, a seasonal ARIMA model achieved an RMSE of 0.603 ppm. On the 2024–2025 holdout, RMSE increased to 0.975 ppm, and empirical coverage of nominal 80% prediction intervals fell from 86.4% to 45.8%. The model underpredicted CO₂ concentrations in 23 of 24 months.
-
-A single forecast origin can look quite different from the pooled record. The December 2001 forecast also covered only 11 of 24 months at the 80% level. [Compare signed errors by horizon and seasonal benchmarks](#a-seasonal-benchmark-with-growth).
-
-After refitting through December 2025, the same model overpredicted CO₂ in 10 of the next 11 months. Across [three matched January–November windows](#comparing-the-same-eleven-months), the 80% interval covered 5, 11 and 8 of the 11 observations.
+Seasonal ARIMA had the lowest root mean squared error (RMSE) across 23 rolling forecast origins for NOAA’s monthly Mauna Loa CO₂ series. Its 80% prediction intervals covered 86.4% of observations in rolling validation and 11 of 24 months in the 2024–25 holdout. The model underpredicted CO₂ in 23 of those 24 months.
 
 ![Monthly signed errors for the December 2023 and December 2025 forecast origins](figures/forecast_updates.svg)
+
+### How unusual was the holdout?
+
+Pooling all 552 monthly forecasts gave an RMSE of 0.603 ppm, compared with 0.975 ppm for the single December 2023 forecast. Adjacent validation windows overlap by 12 months. The December 2001 forecast also covered only 11 months out of 24 at the 80% level. [Compare forecast errors and growth benchmarks](#a-seasonal-benchmark-with-growth).
+
+After refitting through December 2025, the same specification overpredicted CO₂ in 10 of the next 11 months. Across [three matched January–November windows](#comparing-the-same-eleven-months), its 80% interval covered 5, 11 and 8 months out of 11.
 
 ### Reproduce the comparison
 
@@ -99,7 +99,7 @@ The final evaluation period is fixed in advance as:
 2024-01 through 2025-12
 ```
 
-These 24 observations are excluded from all preprocessing decisions, structural decisions, candidate selection, and model comparison.
+The 2024–25 holdout played no role in preprocessing, model specification or model selection. The growth benchmarks were added after selection for a retrospective comparison.
 
 ### Rolling-Origin Validation
 
@@ -130,7 +130,7 @@ Three simple baselines are evaluated first:
 - **Seasonal Naïve:** repeats the most recent 12-month seasonal cycle;
 - **Drift:** extrapolates the average historical monthly change.
 
-The statistical forecasting candidates are deliberately limited to a small set motivated by the structural audit.
+The trend and seasonal patterns in the development data motivated two exponential smoothing models and three seasonal ARIMA specifications. Model selection used rolling forecast errors, interval performance and model complexity.
 
 ### ETS
 
@@ -147,7 +147,7 @@ $$
 \mathrm{SARIMA}(0,1,1)(0,1,1)_{12}.
 $$
 
-Two limited autoregressive sensitivity candidates are also evaluated:
+Two additional specifications test sensitivity to autoregressive terms.
 
 $$
 \mathrm{SARIMA}(1,1,1)(0,1,1)_{12}
@@ -158,8 +158,6 @@ and
 $$
 \mathrm{SARIMA}(0,1,1)(1,1,1)_{12}.
 $$
-
-No unrestricted SARIMA order grid search or automatic model-selection procedure is used.
 
 </details>
 
@@ -175,6 +173,8 @@ Point forecasts are evaluated using:
 
 The MASE denominator is computed separately within each rolling-origin training fold using one-step seasonal-naïve errors, preventing future observations from entering the scaling calculation.
 
+The primary SARIMA specification had the lowest overall error on all three metrics.
+
 | Model | MAE | RMSE | MASE |
 |---|---:|---:|---:|
 | **SARIMA(0,1,1)(0,1,1)[12]** | **0.465** | **0.603** | **0.273** |
@@ -185,8 +185,6 @@ The MASE denominator is computed separately within each rolling-origin training 
 | Drift | 2.135 | 2.522 | 1.248 |
 | Seasonal Naïve | 3.290 | 3.544 | 1.916 |
 | Naïve | 3.221 | 3.781 | 1.879 |
-
-The primary SARIMA candidate achieves the lowest overall MAE, RMSE, and MASE.
 
 Importantly, adding either the nonseasonal or seasonal AR extension does not improve validation performance. The most parsimonious SARIMA candidate therefore remains preferred.
 
@@ -228,32 +226,24 @@ The four-start statsmodels run used Linux, Python 3.13.5, NumPy 2.2.2, pandas 2.
 
 ### Performance Across Forecast Origins
 
-Overall metrics are supplemented with fold-level evaluation because pooled performance could otherwise be driven by a small number of forecast origins.
-
-For the two strongest models:
+Pooling the squared errors of 552 forecasts before taking the square root gives 0.603 ppm for the selected SARIMA model. Computing RMSE separately at each of the 23 origins and then averaging gives 0.553 ppm. The first calculation puts more weight on large errors. The same two calculations give 0.650 and 0.603 ppm for the archived ETS fit.
 
 | Model | Mean Fold RMSE | Median Fold RMSE | RMSE Fold Wins |
 |---|---:|---:|---:|
 | **SARIMA(0,1,1)(0,1,1)[12]** | **0.553** | 0.487 | 7 |
 | ETS(A,A,A) | 0.603 | 0.518 | **8** |
 
-ETS(A,A,A) wins slightly more individual folds, while the selected SARIMA has the lower average fold RMSE.
-
-The result therefore does not indicate that SARIMA dominates at every forecast origin. Instead, the two models are close competitors across origins, with the selected SARIMA providing the stronger overall validation performance.
+The archived ETS fit had the lowest RMSE at eight origins, compared with seven for the selected SARIMA. SARIMA had the lower average RMSE.
 
 ### Performance Across Forecast Horizons
 
-The 24-month horizon is divided into four six-month bands.
+The archived ETS fit had a small advantage in months 1–6. The selected SARIMA had lower RMSE in each of the next three six-month periods.
 
 | Model | 1–6 RMSE | 7–12 RMSE | 13–18 RMSE | 19–24 RMSE |
 |---|---:|---:|---:|---:|
 | Drift | 2.974 | 1.521 | 3.501 | 1.426 |
 | ETS(A,A,A) | **0.448** | 0.451 | 0.798 | 0.804 |
 | **SARIMA(0,1,1)(0,1,1)[12]** | 0.453 | **0.433** | **0.740** | **0.716** |
-
-ETS and SARIMA perform almost identically during the shortest forecast horizons.
-
-The selected SARIMA becomes more favorable at medium and longer horizons, particularly during months 13–24.
 
 ![Rolling-origin RMSE comparison](figures/rolling_validation_comparison.png)
 
@@ -296,8 +286,6 @@ The selection is based jointly on:
 - horizon-specific forecasting performance;
 - interval calibration and sharpness;
 - model parsimony.
-
-The final model is not selected using AIC or BIC alone.
 
 ## Residual Diagnostics
 
@@ -371,6 +359,8 @@ The difference between historical rolling-validation calibration and final-holdo
 
 The 2026 extension refits the same seasonal model on the original 600 months through December 2025. Forecasts for all 11 months come from that one fit. No 2026 observations enter it. The July data vintage already contained six of these outcomes, so this is a retrospective check.
 
+The model overpredicted in 10 of the 11 months in the December extract. Its 80% interval covered eight of those 11 observations.
+
 | Evaluation period | Outcome file | RMSE, ppm | Mean error, ppm | Inside 80% interval | Inside 95% interval |
 |---|---|---:|---:|---:|---:|
 | 2024–25 holdout | July 2026 | 0.975 | +0.897 | 11/24 | 22/24 |
@@ -387,13 +377,15 @@ The [NOAA Global Monitoring Laboratory, Mauna Loa monthly means](https://gml.noa
 
 The original holdout covered two years, while the extension ended in November. To align seasons and forecast horizons, the comparison scores only months 1–11 after each December forecast origin. Each fit uses the selected SARIMA specification and observations from January 1976 through that December.
 
+With the horizon held fixed, mean error was positive in 2024 and negative in both 2025 and 2026.
+
 | Forecast origin | Target months | Mean error (ppm) | RMSE (ppm) | Overpredictions | Inside 80% interval |
 |---|---|---:|---:|---:|---:|
 | Dec 2023 | Jan–Nov 2024 | +0.674 | 0.801 | 1/11 | 5/11 |
 | Dec 2024 | Jan–Nov 2025 | −0.102 | 0.221 | 7/11 | 11/11 |
 | Dec 2025 | Jan–Nov 2026 | −0.462 | 0.614 | 10/11 | 8/11 |
 
-Error is observed minus forecast. The sign changes even with the horizons aligned. The first two target windows use the July 2026 snapshot and the last uses the December extract. This retrospective check uses overlapping training samples and revised observations. It cannot identify a lasting change in the underlying process.
+Error is observed minus forecast. The first two target windows use the July 2026 snapshot and the last uses the December extract. This retrospective check uses overlapping training samples and revised observations. It cannot identify a lasting change in the underlying process.
 
 The [extension script](notebooks/extension_2026.py) prints the matched comparison alongside the original windows. The December 2024 refit belongs only to this diagnostic. It leaves the 24-month forecast made from December 2023 intact.
 
