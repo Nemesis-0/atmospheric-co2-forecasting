@@ -385,7 +385,7 @@ The [NOAA Global Monitoring Laboratory, Mauna Loa monthly means](https://gml.noa
 
 ### Comparing the same eleven months
 
-The original holdout covered two years, while the extension stopped in November. To compare the same seasons and forecast horizons, I refit the selected SARIMA specification through each December and score only months 1–11 ahead. The training start is January 1976 in all three fits.
+The original holdout covered two years, while the extension ended in November. To align seasons and forecast horizons, the comparison scores only months 1–11 after each December forecast origin. Each fit uses the selected SARIMA specification and observations from January 1976 through that December.
 
 | Forecast origin | Target months | Mean error (ppm) | RMSE (ppm) | Overpredictions | Inside 80% interval |
 |---|---|---:|---:|---:|---:|
