@@ -6,6 +6,8 @@ How well do historical forecasts of atmospheric CO₂ capture uncertainty during
 
 Across 23 rolling forecast origins, a seasonal ARIMA model achieved an RMSE of 0.603 ppm. On the 2024–2025 holdout, RMSE increased to 0.975 ppm, and empirical coverage of nominal 80% prediction intervals fell from 86.4% to 45.8%. The model underpredicted CO₂ concentrations in 23 of 24 months.
 
+A single forecast origin can look quite different from the pooled record. The December 2001 forecast also covered only 11 of 24 months at the 80% level. [Compare signed errors by horizon and seasonal benchmarks](#a-seasonal-benchmark-with-growth).
+
 ## Project Overview
 
 Atmospheric CO₂ at Mauna Loa exhibits a strong long-run upward trend together with a highly regular annual seasonal cycle.
@@ -190,7 +192,28 @@ The primary SARIMA candidate achieves the lowest overall MAE, RMSE, and MASE.
 
 Importantly, adding either the nonseasonal or seasonal AR extension does not improve validation performance. The most parsimonious SARIMA candidate therefore remains preferred.
 
-Relative to the strongest simple baseline, Drift, rolling-validation RMSE decreases from approximately **2.52 ppm to 0.60 ppm**.
+Drift was the strongest simple benchmark in the original comparison (2.522 ppm). A closer benchmark repeats last year's monthly pattern and adds the annual growth in the training sample. With a five-year growth window the RMSE gap is **0.718 to 0.603 ppm**, about 16%.
+
+### A seasonal benchmark with growth
+
+For a window of $k$ years, subtract the annual mean $k$ years earlier from the last complete annual mean and divide by $k$. Add that growth once to last year's monthly pattern for months 1–12, twice for months 13–24. Each origin uses only prior data. This benchmark was added after model selection. All three windows are shown.
+
+| Method | Rolling RMSE (ppm) | 2024–25 RMSE (ppm) |
+|---|---:|---:|
+| One year | 0.956 | 1.174 |
+| Five years | 0.718 | 1.283 |
+| Ten years | 0.719 | 1.339 |
+| Selected SARIMA | 0.603 | 0.975 |
+
+An [independent calculation](notebooks/origin_checks.py) uses a Gaussian likelihood for the differenced series. Mean signed error (observed minus predicted) was positive at 18 of 23 December origins, averaging +0.296 ppm across validation forecasts. It rose to +0.897 ppm in the final period. Near-zero means in development residuals do not imply unbiased long-horizon forecasts.
+
+![Signed error by horizon in validation and the final period](figures/origin_errors.svg)
+
+Run `python3 -B notebooks/origin_checks.py` from the project root for origin, target-month and horizon diagnostics. Refitting through 2025 and evaluating the six additional months already in this data vintage gives six negative errors (mean −0.430 ppm, RMSE 0.482 ppm). This short retrospective extension reverses the direction of bias. It was excluded from the original comparison.
+
+**Sensitivity to ETS estimation.** The original notebook reports 0.650 ppm for ETS(A,A,A). An independent fit gives **0.639 ppm** using the same 23 validation origins. It profiles the initial states by least squares, checks the innovation recursion and selects among four smoothing starts by training likelihood. All 92 starts converged in the reported run. Eight alternative starts per origin gave the same pooled RMSE to three decimals. SARIMA remained ahead in this comparison. This additional fit does not replace the original notebook output or isolate the reason for the difference.
+
+The calculation used Python 3.12.16, NumPy 2.3.5, SciPy 1.17.0 and pandas 2.2.3. The optional `--ets` flag runs a separate statsmodels comparison of its default start with the best converged training likelihood among four starts and prints version and convergence information. The original package environment is listed under [Reproducibility](#reproducibility).
 
 ### Performance Across Forecast Origins
 
@@ -280,7 +303,7 @@ After burn-in:
 - minimum residual: approximately **-1.118 ppm**;
 - maximum residual: approximately **1.273 ppm**.
 
-Calendar-month residual means remain close to zero, providing no evidence of substantial remaining systematic annual structure.
+Calendar-month residual means remain close to zero. Residual standard deviations differ, from about 0.221 ppm in October to 0.452 in April. In a separate validation check, nominal 80% coverage was 93.5% in October and 73.9% in April. Seasonal dispersion merits investigation, but the in-sample spread alone cannot establish the cause of these differences.
 
 Ljung–Box diagnostics are:
 
@@ -314,6 +337,8 @@ The final-holdout point error is larger than the historical rolling-validation e
 The uncertainty results are more revealing.
 
 The nominal 80% interval covers only **11 of the 24 holdout months**, while the nominal 95% interval covers **22 of 24 months**. The narrower interval therefore exhibits substantial undercoverage during the final period.
+
+In validation the pooled 80% coverage was 86.4%. The December 2001 origin also covered only 11 of 24 months. December 2014 produced an RMSE of 1.212 ppm, exceeding the final period's 0.975. Consecutive validation origins share 12 target months. Treat each trajectory as a dependent sequence. A change in atmospheric growth remains a possible explanation for underprediction, not an identified cause.
 
 Because the holdout contains only 24 observations, these empirical coverage rates are interpreted cautiously.
 
