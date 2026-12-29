@@ -1,5 +1,6 @@
-numpy
-pandas
-scipy
-matplotlib
-statsmodels
+# Rolling refit tested on Python 3.13.1. The README includes an exact install command.
+numpy         # tested 2.2.2
+pandas        # tested 2.2.3
+scipy         # tested 1.15.2
+matplotlib    # tested 3.10.0
+statsmodels   # tested 0.14.4

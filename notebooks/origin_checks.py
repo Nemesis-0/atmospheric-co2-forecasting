@@ -143,6 +143,31 @@ def ets_check(y, actual, year):
     return {"ETS_default":actual-default, "ETS_multiple":actual-best}
 
 
+def compare_origins(cv):
+    """Pair the two refits at each December origin, excluding the holdout."""
+    if (len(cv) != 23 * 24 or cv.duplicated(["origin", "h"]).any()
+            or set(cv.origin) != set(range(1999, 2022))
+            or set(cv.h) != set(range(1, 25))):
+        raise ValueError("Expected 23 complete origins with 24 monthly errors each")
+    err = cv[["SARIMA", "ETS_profile"]]
+    if not np.isfinite(err.to_numpy()).all():
+        raise ValueError("Missing validation errors")
+    sq = err ** 2
+    rmse = np.sqrt(sq.groupby(cv.origin).mean())
+    gap = rmse["SARIMA"] - rmse["ETS_profile"]
+    wins = {"SARIMA": (gap < 0).sum(), "ETS_profile": (gap > 0).sum()}
+    bands = np.sqrt(sq.groupby(1 + 6 * ((cv.h - 1) // 6)).mean())
+    bands.index = [f"{h}-{h+5}" for h in bands.index]
+    stats = pd.DataFrame({"MAE": err.abs().mean(), "pooled RMSE": np.sqrt(sq.mean()),
+                          "mean RMSE": rmse.mean(), "median RMSE": rmse.median(),
+                          "paired wins": wins})
+    print("Paired comparison in ppm, 23 origins")
+    print(stats.round(6).to_string())
+    print("RMSE in ppm by forecast month")
+    print(bands.round(6).to_string())
+    return stats, bands
+
+
 def run(path, ets=False):
     if hashlib.sha256(path.read_bytes()).hexdigest() != (
             "8e8d277356c7f1e9204e127f52123a77d0bc9db222a994f4adcf4bf3788ef415"):
@@ -182,6 +207,7 @@ def run(path, ets=False):
         cols = [col for col in group if col.startswith(("growth","SARIMA","ETS"))]
         return pd.concat([np.sqrt((group[cols]**2).mean()),
                           group[["bias","cover80","cover95"]].mean()])
+    compare_origins(cv)
     print("Rolling RMSE and diagnostics",summary(cv))
     print("Holdout",summary(final).dropna())
     per_origin = pd.DataFrame({k:summary(v) for k,v in df.groupby("origin")}).T

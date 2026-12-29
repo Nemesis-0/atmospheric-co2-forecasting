@@ -21,7 +21,7 @@ python3 -B notebooks/extension_2026.py
 python3 -B notebooks/origin_checks.py --ets
 ```
 
-The first command compares forecasts made from the same month of the year. The second reconstructs the original splits, fits seasonal benchmarks and tests the optimizer used for exponential smoothing. The archived ETS result differs from the [refit](#sensitivity-to-ets-estimation). Both keep the same SARIMA model ahead on rolling RMSE.
+The first command compares forecasts made from the same month of the year. The second reconstructs the original splits, fits seasonal benchmarks and tests the optimizer used for exponential smoothing. The original selection and the [paired refit](#sensitivity-to-ets-estimation) both favor SARIMA on pooled RMSE.
 
 <details>
 <summary>Data, development window, model specifications and validation design</summary>
@@ -163,7 +163,10 @@ $$
 
 ## Rolling-Validation Results
 
-The tables below record the saved notebook outputs. In particular, the ETS(A,A,A) row, fold wins, horizon comparisons and interval summaries describe the original fit. Rerunning the default optimizer can change those numbers.
+The selected SARIMA model had a pooled RMSE of 0.603 ppm. Refitting additive exponential smoothing (ETS) from multiple starting values gave 0.639 ppm. The original notebook recorded 0.650 ppm for ETS. The refit below checks sensitivity to estimation after model selection.
+
+<details>
+<summary>Original model selection and notebook results</summary>
 
 Point forecasts are evaluated using:
 
@@ -186,7 +189,11 @@ The primary SARIMA specification had the lowest overall error on all three metri
 | Seasonal Naïve | 3.290 | 3.544 | 1.916 |
 | Naïve | 3.221 | 3.781 | 1.879 |
 
-Adding a nonseasonal or seasonal autoregressive term increased pooled RMSE from 0.603 ppm to 0.609 and 0.613 ppm, respectively.
+Adding a nonseasonal or seasonal autoregressive term increased pooled RMSE from 0.603 ppm to 0.609 and 0.613 ppm, respectively. Among all eight candidates, the archived additive ETS fit had the lowest RMSE at eight origins and the selected SARIMA at seven.
+
+![Rolling-origin RMSE comparison from the original notebook](figures/rolling_validation_comparison.png)
+
+</details>
 
 Drift was the strongest simple benchmark in the original comparison (2.522 ppm). A closer benchmark repeats last year's monthly pattern and adds the annual growth in the training sample. With a five-year growth window the RMSE gap is **0.718 to 0.603 ppm**, about 16%.
 
@@ -209,43 +216,32 @@ Run `python3 -B notebooks/origin_checks.py` from the project root for the origin
 
 ### Sensitivity to ETS estimation
 
-The original notebook reports 0.650 ppm for ETS(A,A,A). A separate fit profiles initial states by least squares, checks the innovation recursion and selects among four smoothing starts by training likelihood. Its pooled RMSE was 0.639 ppm. Doubling the starts gave the same result to three decimals.
+At each origin, the additive ETS refit profiles the initial states by least squares and selects among four starts by training likelihood. The two models are compared on the same 552 forecast errors. Pooled RMSE takes one square root after averaging all squared errors. The other two summaries use a separate RMSE for each 24-month window.
 
-Running `python3 -B notebooks/origin_checks.py --ets` with statsmodels 0.14.4 yielded the following results over 23 rolling origins. Each predicts the next 24 months.
+| Refit | Pooled RMSE | Mean origin RMSE | Median origin RMSE | Origins with lower RMSE |
+|---|---:|---:|---:|---:|
+| Selected SARIMA | 0.603 | 0.553 | 0.487 | 14 |
+| ETS(A,A,A), profiled | 0.639 | 0.592 | 0.500 | 9 |
 
-| Method | Pooled RMSE (ppm) |
-|---|---:|
-| ETS, default start | 0.683425 |
-| ETS, best training likelihood among four starts | 0.638543 |
-| ETS, profiled initial states | 0.638544 |
-| Selected SARIMA | 0.602962 |
-
-All 92 statsmodels fits reported convergence. On the December 2017 fold, the default start reached a training log likelihood of −112.85 and an RMSE of 0.867 ppm. The best training fit reached −111.77 and 0.500 ppm. Convergence alone did not ensure the same solution. The rerun preserves the model ranking but does not establish why the archived default differs. No validation outcomes entered the choice of starting solution.
-
-The four-start statsmodels run used Linux, Python 3.13.5, NumPy 2.2.2, pandas 2.2.3, SciPy 1.15.2 and statsmodels 0.14.4. A separate Linux rerun of the notebooks with Python 3.13.1 and the same four package versions as the archived run also gave 0.683 ppm for default ETS and 0.603 ppm for SARIMA. Matching these versions did not reproduce the archived 0.650 ppm. The separate profile calculation also gave 0.639 with Python 3.12.16, NumPy 2.3.5, SciPy 1.17.0 and pandas 2.2.3.
-
-### Performance Across Forecast Origins
-
-Pooling the squared errors of 552 forecasts before taking the square root gives 0.603 ppm for the selected SARIMA model. Computing RMSE separately at each of the 23 origins and then averaging gives 0.553 ppm. The first calculation puts more weight on large errors. The same two calculations give 0.650 and 0.603 ppm for the archived ETS fit.
-
-| Model | Mean Fold RMSE | Median Fold RMSE | RMSE Fold Wins |
-|---|---:|---:|---:|
-| **SARIMA(0,1,1)(0,1,1)[12]** | **0.553** | 0.487 | 7 |
-| ETS(A,A,A) | 0.603 | 0.518 | **8** |
-
-The archived ETS fit had the lowest RMSE at eight origins, compared with seven for the selected SARIMA. SARIMA had the lower average RMSE.
+These are head-to-head wins across 23 overlapping windows. The original notebook counted wins against all eight candidates. The 2024–25 holdout is excluded from both comparisons.
 
 ### Performance Across Forecast Horizons
 
-The archived ETS fit had a small advantage in months 1–6. The selected SARIMA had lower RMSE in each of the next three six-month periods.
+The ETS refit had a small advantage in the first six months. SARIMA had lower RMSE in all three later periods. Each cell pools 138 errors and is in ppm.
 
-| Model | 1–6 RMSE | 7–12 RMSE | 13–18 RMSE | 19–24 RMSE |
+| Refit | Months 1–6 | Months 7–12 | Months 13–18 | Months 19–24 |
 |---|---:|---:|---:|---:|
-| Drift | 2.974 | 1.521 | 3.501 | 1.426 |
-| ETS(A,A,A) | **0.448** | 0.451 | 0.798 | 0.804 |
-| **SARIMA(0,1,1)(0,1,1)[12]** | 0.453 | **0.433** | **0.740** | **0.716** |
+| Selected SARIMA | 0.453 | 0.433 | 0.740 | 0.716 |
+| ETS(A,A,A), profiled | 0.451 | 0.455 | 0.786 | 0.776 |
 
-![Rolling-origin RMSE comparison](figures/rolling_validation_comparison.png)
+<details>
+<summary>Optimizer diagnostics and reference environment</summary>
+
+Running `python3 -B notebooks/origin_checks.py --ets` on Linux with Python 3.13.1, NumPy 2.2.2, pandas 2.2.3, SciPy 1.15.2 and statsmodels 0.14.4 gave a pooled RMSE of 0.683425 ppm with the default start. This did not reproduce the notebook’s 0.650 ppm. Selecting the best training likelihood across four statsmodels fits per origin gave 0.638543 ppm, close to the profiled estimate of 0.638544 ppm.
+
+All 92 statsmodels fits reported convergence. At the December 2017 origin, changing the start improved training log likelihood from −112.85 to −111.77 and reduced validation RMSE from 0.867 to 0.500 ppm. Training likelihood alone determined the choice of fit. The precise cause of the historical discrepancy remains unknown.
+
+</details>
 
 ## Forecast Uncertainty
 
@@ -548,7 +544,7 @@ Each notebook reconstructs the required analysis data directly from the raw sour
 
 The notebooks regenerate the original PNG figures in `figures/`. The two SVG figures summarize the separate follow-up analyses.
 
-The reported results were produced using:
+The reference environment for the rolling refit used these versions.
 
 ```text
 Python       3.13.1
@@ -558,6 +554,12 @@ SciPy        1.15.2
 statsmodels  0.14.4
 ```
 
-Required packages are listed in `requirements.txt`.
+To reproduce the refit environment on Python 3.13, install the tested versions in an isolated environment.
+
+```bash
+python3 -m pip install numpy==2.2.2 pandas==2.2.3 scipy==1.15.2 statsmodels==0.14.4 matplotlib==3.10.0
+```
+
+The general `requirements.txt` also accepts newer versions for exploratory work.
 
 </details>
