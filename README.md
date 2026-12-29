@@ -8,6 +8,8 @@ Across 23 rolling forecast origins, a seasonal ARIMA model achieved an RMSE of 0
 
 A single forecast origin can look quite different from the pooled record. The December 2001 forecast also covered only 11 of 24 months at the 80% level. [Compare signed errors by horizon and seasonal benchmarks](#a-seasonal-benchmark-with-growth).
 
+After refitting through December 2025, the same model overpredicted CO₂ in 10 of the next 11 months. [Compare the two origins](#a-second-forecast-origin).
+
 ## Project Overview
 
 Atmospheric CO₂ at Mauna Loa exhibits a strong long-run upward trend together with a highly regular annual seasonal cycle.
@@ -39,7 +41,7 @@ $$
 **Local source file:** `data/raw/co2_mm_mlo.csv`  
 **Forecasting target:** published monthly mean CO₂ concentration (`average`), measured in ppm
 
-The repository uses a July 2026 snapshot of the NOAA monthly record, spanning March 1958 through June 2026. The forecasting analysis is restricted to observations through December 2025.
+The July 2026 NOAA snapshot covers March 1958 through June 2026. The original model comparison and holdout evaluation end in December 2025. A [separate extract](data/mlo_2026_12_16.csv) supplies 11 observations for the [retrospective update](#a-second-forecast-origin).
 
 The forecasting analysis uses the fixed window:
 
@@ -209,11 +211,22 @@ An [independent calculation](notebooks/origin_checks.py) uses a Gaussian likelih
 
 ![Signed error by horizon in validation and the final period](figures/origin_errors.svg)
 
-Run `python3 -B notebooks/origin_checks.py` from the project root for origin, target-month and horizon diagnostics. Refitting through 2025 and evaluating the six additional months already in this data vintage gives six negative errors (mean −0.430 ppm, RMSE 0.482 ppm). This short retrospective extension reverses the direction of bias. It was excluded from the original comparison.
+Run `python3 -B notebooks/origin_checks.py` from the project root for the original rolling diagnostics. The six 2026 outcomes available in the July file are kept separate from the [later update](#a-second-forecast-origin).
 
-**Sensitivity to ETS estimation.** The original notebook reports 0.650 ppm for ETS(A,A,A). An independent fit gives **0.639 ppm** using the same 23 validation origins. It profiles the initial states by least squares, checks the innovation recursion and selects among four smoothing starts by training likelihood. All 92 starts converged in the reported run. Eight alternative starts per origin gave the same pooled RMSE to three decimals. SARIMA remained ahead in this comparison. This additional fit does not replace the original notebook output or isolate the reason for the difference.
+**Sensitivity to ETS estimation.** The original notebook reports 0.650 ppm for ETS(A,A,A). A separate fit profiles initial states by least squares, checks the innovation recursion and selects among four smoothing starts by training likelihood. Its pooled RMSE was 0.639 ppm. Doubling the starts gave the same result to three decimals.
 
-The calculation used Python 3.12.16, NumPy 2.3.5, SciPy 1.17.0 and pandas 2.2.3. The optional `--ets` flag runs a separate statsmodels comparison of its default start with the best converged training likelihood among four starts and prints version and convergence information. The original package environment is listed under [Reproducibility](#reproducibility).
+Running `python3 -B notebooks/origin_checks.py --ets` with statsmodels 0.14.4 yielded the following results over 23 rolling origins. Each predicts the next 24 months.
+
+| Method | Pooled RMSE (ppm) |
+|---|---:|
+| ETS, default start | 0.683425 |
+| ETS, best training likelihood among four starts | 0.638543 |
+| ETS, profiled initial states | 0.638544 |
+| Selected SARIMA | 0.602962 |
+
+All 92 statsmodels fits reported convergence. On the December 2017 fold, the default start reached a training log likelihood of −112.85 and an RMSE of 0.867 ppm. The best training fit reached −111.77 and 0.500 ppm. Convergence alone did not ensure the same solution. The rerun preserves the model ranking but does not establish why the archived default differs. No validation outcomes entered the choice of starting solution.
+
+This rerun used Linux, Python 3.13.5, NumPy 2.2.2, pandas 2.2.3, SciPy 1.15.2 and statsmodels 0.14.4. The original environment is listed below. The separate profile calculation also gave 0.639 with Python 3.12.16, NumPy 2.3.5, SciPy 1.17.0 and pandas 2.2.3.
 
 ### Performance Across Forecast Origins
 
@@ -356,6 +369,24 @@ No model specification or parameter choice is changed after observing these resu
 
 The difference between historical rolling-validation calibration and final-holdout behavior is retained as a substantive limitation rather than removed through test-driven retuning.
 
+## A second forecast origin
+
+The 2026 extension refits the same seasonal model on the original 600 months through December 2025. Forecasts for all 11 months come from that one fit. No 2026 observations enter it. The July data vintage already contained six of these outcomes, so this is a retrospective check.
+
+![Monthly signed errors for the December 2023 and December 2025 forecast origins](figures/forecast_updates.svg)
+
+| Evaluation period | Outcome file | RMSE, ppm | Mean error, ppm | Inside 80% interval | Inside 95% interval |
+|---|---|---:|---:|---:|---:|
+| 2024–25 holdout | July 2026 | 0.975 | +0.897 | 11/24 | 22/24 |
+| Jan–Jun 2026 | July 2026 | 0.482 | −0.430 | 5/6 | 6/6 |
+| Jan–Jun 2026 | December 2026 | 0.484 | −0.431 | 5/6 | 6/6 |
+| Jul–Nov 2026 only | December 2026 | 0.740 | −0.499 | 3/5 | 4/5 |
+| Jan–Nov 2026 | December 2026 | 0.614 | −0.462 | 8/11 | 10/11 |
+
+Error equals observed minus forecast. Rows overlap. Only the last five months extend the earlier observation window. November was the sole positive error in 2026. The change in sign spans different fitting windows and horizons. It does not identify a permanent trend change.
+
+The [NOAA Global Monitoring Laboratory, Mauna Loa monthly means](https://gml.noaa.gov/webdata/ccgg/trends/co2/co2_mm_mlo.txt) file dated December 16, 2026 supplies the monthly averages in ppm. June was revised from 431.44 to 431.43. Recent observations can be revised again. The [11 monthly values](data/mlo_2026_12_16.csv) and the original series are checked separately by `python3 -B notebooks/extension_2026.py`. The program prints the monthly forecasts, errors and interval counts without downloading or replacing data.
+
 ## Interpretation
 
 The project produces three main statistical findings.
@@ -415,16 +446,21 @@ Its scope is statistical forecasting methodology, temporal dependence, validatio
 ```text
 .
 ├── data/
+│   ├── mlo_2026_12_16.csv
 │   └── raw/
 │       └── co2_mm_mlo.csv
 ├── figures/
 │   ├── co2_series_overview.png
 │   ├── final_holdout_forecast.png
-│   └── rolling_validation_comparison.png
+│   ├── rolling_validation_comparison.png
+│   ├── origin_errors.svg
+│   └── forecast_updates.svg
 ├── notebooks/
 │   ├── 01_data_audit.ipynb
 │   ├── 02_model_validation.ipynb
-│   └── 03_final_forecast.ipynb
+│   ├── 03_final_forecast.ipynb
+│   ├── origin_checks.py
+│   └── extension_2026.py
 ├── .gitignore
 ├── README.md
 └── requirements.txt
@@ -513,7 +549,7 @@ For the complete analysis narrative, run the notebooks in order:
 
 Each notebook reconstructs the required analysis data directly from the raw source file rather than relying on hidden notebook state or pre-generated processed datasets.
 
-The notebooks also generate and overwrite the corresponding public-facing figures in `figures/`, ensuring that the saved images remain synchronized with the executed analysis.
+The notebooks regenerate the original PNG figures in `figures/`. The two SVG figures summarize the separate follow-up analyses.
 
 The reported results were produced using:
 
