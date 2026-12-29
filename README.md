@@ -14,7 +14,7 @@ After refitting through December 2025, the same specification overpredicted CO�
 
 ### Reproduce the comparison
 
-The two files are included. Install the [dependencies](requirements.txt), then run these commands from the repository root.
+The repository includes the July series and the 11 monthly values used for the December update. Install the packages listed in `requirements.txt`, then run these commands from the repository root.
 
 ```bash
 python3 -B notebooks/extension_2026.py
@@ -33,7 +33,7 @@ The first command compares forecasts made from the same month of the year. The s
 **Local source file:** `data/raw/co2_mm_mlo.csv`  
 **Forecasting target:** published monthly mean CO₂ concentration (`average`), measured in ppm
 
-The July 2026 NOAA snapshot covers March 1958 through June 2026. The original model comparison and holdout evaluation end in December 2025. A [separate extract](data/mlo_2026_12_16.csv) supplies 11 observations for the [retrospective update](#a-second-forecast-origin).
+The July 2026 NOAA snapshot covers March 1958 through June 2026. The original model comparison and holdout evaluation end in December 2025. The December 2026 extract supplies 11 monthly observations for the retrospective update.
 
 The forecasting analysis uses the fixed window:
 
@@ -186,7 +186,7 @@ The primary SARIMA specification had the lowest overall error on all three metri
 | Seasonal Naïve | 3.290 | 3.544 | 1.916 |
 | Naïve | 3.221 | 3.781 | 1.879 |
 
-Importantly, adding either the nonseasonal or seasonal AR extension does not improve validation performance. The most parsimonious SARIMA candidate therefore remains preferred.
+Adding a nonseasonal or seasonal autoregressive term increased pooled RMSE from 0.603 ppm to 0.609 and 0.613 ppm, respectively.
 
 Drift was the strongest simple benchmark in the original comparison (2.522 ppm). A closer benchmark repeats last year's monthly pattern and adds the annual growth in the training sample. With a five-year growth window the RMSE gap is **0.718 to 0.603 ppm**, about 16%.
 
@@ -201,11 +201,11 @@ For a window of $k$ years, subtract the annual mean $k$ years earlier from the l
 | Ten years | 0.719 | 1.339 |
 | Selected SARIMA | 0.603 | 0.975 |
 
-An [independent calculation](notebooks/origin_checks.py) uses a Gaussian likelihood for the differenced series. Mean signed error (observed minus predicted) was positive at 18 of 23 December origins, averaging +0.296 ppm across validation forecasts. It rose to +0.897 ppm in the final period. Near-zero means in development residuals do not imply unbiased long-horizon forecasts.
+The [forecast calculation script](notebooks/origin_checks.py) uses a Gaussian likelihood for the differenced series. Mean signed error (observed minus predicted) was positive at 18 of 23 December origins, averaging +0.296 ppm across validation forecasts. It rose to +0.897 ppm in the final period. Near-zero means in development residuals do not imply unbiased long-horizon forecasts.
 
 ![Signed error by horizon in validation and the final period](figures/origin_errors.svg)
 
-Run `python3 -B notebooks/origin_checks.py` from the project root for the original rolling diagnostics. The six 2026 outcomes available in the July file are kept separate from the [later update](#a-second-forecast-origin).
+Run `python3 -B notebooks/origin_checks.py` from the project root for the original rolling diagnostics. The six 2026 outcomes available in the July file are kept separate from the December update.
 
 ### Sensitivity to ETS estimation
 
@@ -371,7 +371,7 @@ The model overpredicted in 10 of the 11 months in the December extract. Its 80% 
 
 Error equals observed minus forecast. Rows overlap. Only the last five months extend the earlier observation window. November was the sole positive error in 2026. The change in sign spans different fitting windows and horizons. It does not identify a permanent trend change.
 
-The [NOAA Global Monitoring Laboratory, Mauna Loa monthly means](https://gml.noaa.gov/webdata/ccgg/trends/co2/co2_mm_mlo.txt) file dated December 16, 2026 supplies the monthly averages in ppm. June was revised from 431.44 to 431.43. Recent observations can be revised again. The [11 monthly values](data/mlo_2026_12_16.csv) and the original series are checked separately by `python3 -B notebooks/extension_2026.py`. The program prints the monthly forecasts, errors and interval counts without downloading or replacing data.
+The December 16, 2026 snapshot from NOAA’s Global Monitoring Laboratory supplies the monthly Mauna Loa averages in ppm. June was revised from 431.44 to 431.43. Recent observations can be revised again. The [11 monthly values](data/mlo_2026_12_16.csv) and the original series are checked separately by `python3 -B notebooks/extension_2026.py`. The program prints the monthly forecasts, errors and interval counts without downloading or replacing data.
 
 ### Comparing the same eleven months
 
@@ -387,19 +387,13 @@ With the horizon held fixed, mean error was positive in 2024 and negative in bot
 
 Error is observed minus forecast. The first two target windows use the July 2026 snapshot and the last uses the December extract. This retrospective check uses overlapping training samples and revised observations. It cannot identify a lasting change in the underlying process.
 
-The [extension script](notebooks/extension_2026.py) prints the matched comparison alongside the original windows. The December 2024 refit belongs only to this diagnostic. It leaves the 24-month forecast made from December 2023 intact.
+The script `notebooks/extension_2026.py` prints the matched comparison alongside the original windows. The December 2024 refit belongs only to this diagnostic. It leaves the 24-month forecast made from December 2023 intact.
 
 ## Interpretation
 
-The project produces three main statistical findings.
+Among the original candidates, SARIMA had the lowest pooled error. The choice of benchmark matters. Its rolling RMSE was 0.603 ppm, compared with 2.522 ppm for drift and 0.718 ppm for the five-year growth benchmark added after model selection.
 
-First, modeling both trend and annual dependence is essential for this series. ETS and SARIMA substantially outperform simple level, seasonal, and drift benchmarks.
-
-Second, the parsimonious SARIMA specification identified from the structural audit performs at least as well as more complex neighboring SARIMA specifications and provides the strongest overall rolling-validation accuracy.
-
-Third, strong historical forecast performance does not guarantee equally strong future uncertainty calibration. The final holdout retains useful point-forecast accuracy but exhibits persistent underforecasting and substantial undercoverage of the nominal 80% interval.
-
-This contrast between historical validation and final evaluation is treated as part of the forecasting result rather than as a reason to retune the model.
+The 2024–25 holdout exposed a different weakness. The point forecast fell below the observation in 23 of 24 months, and the 80% intervals covered only 11. The December 2025 refit erred in the opposite direction in 10 of the next 11 months. These two forecast paths give little basis for assuming a persistent bias in one direction.
 
 ## Limitations
 
